@@ -52,7 +52,7 @@ def normalize_timestamp(value: str, assume_offset: str | None = None) -> str:
     suffix = match.group(1)
     if suffix is None and assume_offset is None:
         raise TimelineError("timestamp has no UTC offset; explicitly provide --assume-offset")
-    # Validate UTC offsets separately (datetime accepts broader minute/hour combinations).
+    # Valide os deslocamentos UTC separadamente: datetime aceita combinações mais amplas de horas e minutos.
     tz = fixed_offset(suffix or assume_offset)
     base = value[:-len(suffix)] if suffix else value
     try:
@@ -85,7 +85,7 @@ class Event:
     observations: list[dict] = field(default_factory=list)
 
     def identity(self) -> tuple[str, ...]:
-        # Exact semantic identity; distinct description/source/id/type never merged.
+        # Deduplicação exige identidade semântica exata; descrição, origem, ID ou tipo distintos não são mesclados.
         return (self.artifact_id, self.source, self.timestamp_utc,
                 self.event_type, self.description)
 
@@ -143,8 +143,8 @@ def load_sqlite(path: str | Path, label: str | None = None,
     path = Path(path).resolve()
     label = label or path.name
     _check_file(path, MAX_SQLITE_BYTES)
-    # Do not import live or uncheckpointed databases. immutable=1 is only valid
-    # for a closed, static snapshot, and prevents journal/locking writes.
+    # Não importe bancos em uso ou sem checkpoint. immutable=1 só é válido
+    # para uma cópia estática e fechada, evitando escritas de journal e bloqueio.
     if any(Path(str(path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")):
         raise TimelineError(f"{label}: journal/WAL sidecar present; use a static closed snapshot")
     uri = path.as_uri() + "?mode=ro&immutable=1"
@@ -156,7 +156,7 @@ def load_sqlite(path: str | Path, label: str | None = None,
         schema = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='events'").fetchone()
         if not schema or not schema["sql"].upper().lstrip().startswith("CREATE TABLE"):
             raise TimelineError(f"{label}: expected an ordinary events table")
-        # Fixed SQL; no arbitrary query or user-defined table name.
+        # SQL fixo: não aceite consultas arbitrárias nem tabelas definidas pelo usuário.
         query = "SELECT artifact_id, source, timestamp, event_type, description FROM events ORDER BY rowid"
         for index, row in enumerate(conn.execute(query), 1):
             if index > MAX_ROWS:
@@ -222,7 +222,7 @@ def summarize(all_events: list[Event], selected: list[Event]) -> dict:
 
 def safe_csv_cell(value: str) -> str:
     """Neutralize spreadsheet formula prefixes in exported text cells."""
-    # Whitespace can precede a spreadsheet formula; guard conservatively.
+    # Espaços podem preceder uma fórmula de planilha; valide de modo conservador.
     return "'" + value if value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@")) else value
 
 
