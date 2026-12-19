@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.db*
+*.sqlite*
+timeline.csv
+timeline.json
+.venv/
+.env
