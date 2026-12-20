@@ -127,15 +127,19 @@ def load_csv(path: str | Path, label: str | None = None,
     label = label or path.name
     _check_file(path, MAX_CSV_BYTES)
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        if reader.fieldnames is None or len(reader.fieldnames) != len(FIELDS) or set(reader.fieldnames) != set(FIELDS):
-            raise TimelineError(f"{label}: CSV header must contain exactly {', '.join(FIELDS)}")
-        for index, row in enumerate(reader, 1):
-            if index > MAX_ROWS:
-                raise TimelineError(f"{label}: exceeds {MAX_ROWS} data records")
-            if None in row or any(value is None for value in row.values()):
-                raise TimelineError(f"{label} record {index}: inconsistent CSV column count")
-            yield _event(row, label, index, assume_offset)
+        # Aspas abertas sem fechamento não podem absorver registros posteriores.
+        reader = csv.DictReader(stream, strict=True)
+        try:
+            if reader.fieldnames is None or len(reader.fieldnames) != len(FIELDS) or set(reader.fieldnames) != set(FIELDS):
+                raise TimelineError(f"{label}: CSV header must contain exactly {', '.join(FIELDS)}")
+            for index, row in enumerate(reader, 1):
+                if index > MAX_ROWS:
+                    raise TimelineError(f"{label}: exceeds {MAX_ROWS} data records")
+                if None in row or any(value is None for value in row.values()):
+                    raise TimelineError(f"{label} record {index}: inconsistent CSV column count")
+                yield _event(row, label, index, assume_offset)
+        except csv.Error as exc:
+            raise TimelineError(f"{label} line {reader.line_num}: malformed CSV") from exc
 
 
 def load_sqlite(path: str | Path, label: str | None = None,

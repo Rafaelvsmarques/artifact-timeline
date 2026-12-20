@@ -120,6 +120,12 @@ class ImportTests(unittest.TestCase):
         with self.assertRaises(TimelineError):
             list(load_csv(self.path))
 
+    def test_csv_rejects_unclosed_quotes_without_merging_records(self):
+        self.path.write_text(",".join(HEADER) + '\n1,a,2026-01-03T09:00:00Z,login,"unfinished\n'
+                             '2,a,2026-01-03T12:00:00Z,logout,synthetic\n', encoding="utf-8")
+        with self.assertRaises(TimelineError):
+            list(load_csv(self.path))
+
     def test_csv_header_validation(self):
         self.path.write_text("wrong,columns\nx,y\n", encoding="utf-8")
         with self.assertRaises(TimelineError):
